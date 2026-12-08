@@ -256,7 +256,9 @@ function loadTask(id) {
     });
   });
 }
-var closeId = new URLSearchParams(location.search).get("close");
+// Accepts ?close=ID and the older ?page=close&id=ID
+var query = new URLSearchParams(location.search);
+var closeId = query.get("close") || (query.get("page") === "close" ? query.get("id") : null);
 if (closeId) loadTask(closeId);
 </script>
 </body>
