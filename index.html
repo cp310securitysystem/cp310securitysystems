@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MACS VSS Task &amp; PPE</title>
+<style>
+:root{--navy:#0f2a4a;--amber:#f5b301;--line:#d5dde8;--ink:#132238;--muted:#5b6b82;--green:#16794c;--red:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink)}
+/* Fills the Google Sites embed box: no own header, no side margins */
+main{width:100%;padding:4px 8px 16px}
+.meta{margin:0 0 8px;color:var(--muted);font-size:13px;text-align:right}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;margin-bottom:12px;align-items:start}
+.col{display:grid;gap:12px;min-width:0}
+section{min-width:0;border:1px solid var(--line);border-radius:12px;padding:14px}
+h2{margin:0 0 12px;font-size:16px}
+label,.label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:12px 0 6px}
+input[type=text],select,textarea{width:100%;padding:12px;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{position:relative}
+.chips input{position:absolute;opacity:0;width:1px;height:1px}
+.chips span{display:inline-block;padding:10px 14px;border:1px solid var(--line);border-radius:999px;font-size:14px;cursor:pointer}
+.chips input:checked+span{background:var(--navy);border-color:var(--navy);color:#fff}
+.chips input:focus-visible+span{outline:3px solid var(--amber)}
+/* Greyed-out names: still visible, not clickable */
+.chips input:disabled+span{background:#e6e9ee;border-color:#d5d9df;color:#9aa4b2;cursor:not-allowed}
+details{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px}
+summary{cursor:pointer;font-weight:600;font-size:14px}
+details .chips{margin-top:12px}
+.ppe{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.ppe .chips{flex-wrap:nowrap}
+.ppe input[value=Yes]:checked+span{background:var(--green);border-color:var(--green)}
+.ppe input[value=No]:checked+span{background:var(--red);border-color:var(--red)}
+#warn{display:none;margin-top:12px;padding:12px;border-radius:10px;background:#fff4d6;border-left:5px solid var(--amber);font-size:14px}
+.btn{display:block;width:100%;padding:16px;border:0;border-radius:12px;background:var(--navy);color:#fff;font:inherit;font-weight:700;text-align:center;text-decoration:none;cursor:pointer;margin-top:10px}
+.btn:disabled{opacity:.6}
+#f{display:none}
+#start{max-width:420px;margin:0 auto;padding:24px 8px;text-align:center}
+#msg,#startMsg{color:var(--red);font-size:14px;text-align:center}
+#closeView{display:none;max-width:520px;margin:0 auto}
+#closeForm{display:none}
+#closeMsg{text-align:center;font-weight:600}
+#closeShare{display:none;background:var(--green)}
+#done{display:none;text-align:center;padding:32px 16px}
+#done h2{color:var(--green);font-size:20px}
+</style>
+</head>
+<body>
+<main>
+<div id="start">
+  <button type="button" class="btn" id="begin">Open new task</button>
+  <p id="startMsg" role="alert"></p>
+</div>
+<form id="f">
+  <p class="meta">Opened <span id="opened"></span></p>
+  <div class="grid"><div class="col">
+  <section><h2>Shift</h2>
+    <div class="label">Team</div><div class="chips" data-radio="team"></div>
+    <div class="label">Shift</div><div class="chips" data-radio="shift"></div>
+  </section>
+  <section><h2>Task</h2>
+    <div class="label">System</div><div class="chips" data-radio="system"></div>
+    <div class="label">Task type</div><div class="chips" data-radio="taskType"></div>
+    <div id="imBox" hidden><label for="im">IM number</label>
+      <input type="text" id="im" name="im" inputmode="numeric" maxlength="11" pattern="[0-9]{9,11}" title="Numbers only, 9 to 11 digits" placeholder="9 to 11 digits"></div>
+    <label for="ticket">Ticket number</label><div id="ticketBox"></div>
+    <label for="permit">Permit number</label><input type="text" id="permit" name="permit" required>
+    <div class="label">Permit printed copy</div><div class="chips" data-radio="printed"></div>
+    <div class="label">Work location</div><div class="chips" data-radio="location"></div>
+    <div class="label">Access equipment used</div><div class="chips" data-radio="equipment"></div>
+    <div id="warn"><b>High risk activity.</b> The safety office will be notified. Barricade the work area before starting.</div>
+  </section>
+  </div><div class="col">
+  <section><h2>Team members</h2>
+    <label for="tech">Technician in-charge (permit holder)</label><select id="tech" name="tech" required></select>
+    <details><summary>Co-technicians (<span id="coCount">0</span>)</summary><div class="chips" id="coTech"></div></details>
+    <details><summary>Asst. tech and lift operator (<span id="asstCount">0</span>)</summary><div class="chips" id="asst"></div></details>
+  </section>
+  <section><h2>PPE checklist</h2><div id="ppe"></div></section>
+  </div></div>
+  <section style="margin-bottom:12px"><label for="remarks" style="margin-top:0">Remarks and complaints</label><textarea id="remarks" name="remarks" rows="3"></textarea></section>
+  <p>Technician in-charge is responsible for the team. All members must wear the required PPE.</p>
+  <button class="btn" id="send">Submit</button>
+  <p id="msg" role="alert"></p>
+</form>
+<section id="done" role="status">
+  <h2>Task opened successfully</h2>
+  <p id="doneText"></p>
+  <button type="button" class="btn" id="again">Open another task</button>
+</section>
+<section id="closeView">
+  <h2 id="closeTitle">Close task</h2>
+  <p id="taskInfo" style="white-space:pre-line">Loading...</p>
+  <form id="closeForm">
+    <label for="status">Status</label><select id="status" required></select>
+    <label for="by">Closed by</label><input type="text" id="by" required>
+    <label for="closeRemarks">Work done / reason if not fully completed</label><textarea id="closeRemarks" rows="4" required></textarea>
+    <button class="btn" id="closeBtn">Close Task</button>
+  </form>
+  <p id="closeMsg" role="alert"></p>
+  <a class="btn" id="closeShare" target="_blank" rel="noopener">Share closure on WhatsApp</a>
+</section>
+</main>
+<script>
+// The Apps Script web app that saves the data and sends the emails
+var API_URL = "https://script.google.com/macros/s/AKfycbz9erNyb-htvnKf1GFOsJ_UTXzF7Xw6Ib4ZwAHvX9tjGnHg-m6JGctQG2TD1I4_xYZR/exec";
+var B;
+
+// text/plain avoids a browser pre-check that Apps Script cannot answer.
+// credentials "omit" sends no Google sign-in, so several signed-in accounts do not matter.
+function api(action, data) {
+  return fetch(API_URL, {method: "POST", credentials: "omit", headers: {"Content-Type": "text/plain;charset=utf-8"},
+    body: JSON.stringify({action: action, data: data})})
+    .then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); });
+}
+var $ = function (id) { return document.getElementById(id); };
+function el(tag, props) { var e = document.createElement(tag); for (var k in props) e[k] = props[k]; return e; }
+function chip(type, name, value, required) {
+  var l = el("label", {}); l.style.margin = "0";
+  l.appendChild(el("input", {type: type, name: name, value: value, required: !!required}));
+  l.appendChild(el("span", {textContent: value}));
+  return l;
+}
+// Builds the lists once they arrive from the script
+function build() {
+document.querySelectorAll("[data-radio]").forEach(function (box) {
+  var name = box.getAttribute("data-radio");
+  B.choices[name].forEach(function (v) { box.appendChild(chip("radio", name, v, true)); });
+});
+var ticket = el(B.tickets.length ? "select" : "input", {id: "ticket", name: "ticket", required: true});
+if (B.tickets.length) {
+  ticket.add(new Option("Select", ""));
+  B.tickets.forEach(function (t) { ticket.add(new Option(t, t)); });
+} else { ticket.type = "text"; }
+$("ticketBox").appendChild(ticket);
+
+$("tech").add(new Option("Select", ""));
+B.technicians.forEach(function (n) { $("tech").add(new Option(n, n)); $("coTech").appendChild(chip("checkbox", "coTech", n)); });
+B.assistants.forEach(function (n) { $("asst").appendChild(chip("checkbox", "asst", n)); });
+B.ppe.forEach(function (item, i) {
+  var row = el("div", {className: "ppe"}), c = el("div", {className: "chips"});
+  row.appendChild(el("div", {textContent: item}));
+  c.appendChild(chip("radio", "ppe" + i, "Yes", true)); c.appendChild(chip("radio", "ppe" + i, "No", true));
+  row.appendChild(c); $("ppe").appendChild(row);
+});
+}
+
+function value(name) { var x = document.querySelector("input[name=" + name + "]:checked"); return x ? x.value : ""; }
+function values(name) { return Array.prototype.map.call(document.querySelectorAll("input[name=" + name + "]:checked"), function (x) { return x.value; }); }
+
+// Names stay visible but greyed out and not clickable:
+//  - the chosen Technician In-Charge cannot also be a Co-Technician
+//  - lift operators can be chosen only when Access Lifts is selected
+function refreshLocks() {
+  var tech = $("tech").value;
+  var lift = value("equipment") === B.liftEquipment;
+  document.querySelectorAll("input[name=coTech]").forEach(function (box) {
+    var locked = box.value === tech;
+    box.disabled = locked;
+    if (locked) box.checked = false;
+  });
+  document.querySelectorAll("input[name=asst]").forEach(function (box) {
+    var locked = !lift && B.liftOperators.indexOf(box.value) !== -1;
+    box.disabled = locked;
+    if (locked) box.checked = false;
+  });
+}
+
+$("im").addEventListener("input", function () { this.value = this.value.replace(/[^0-9]/g, ""); });
+function refreshForm() {
+  var isTicket = value("taskType") === "Ticket";
+  $("imBox").hidden = !isTicket; $("im").required = isTicket;
+  $("warn").style.display = value("equipment") === "Access Lifts" ? "block" : "none";
+  refreshLocks();
+  $("coCount").textContent = values("coTech").length;
+  $("asstCount").textContent = values("asst").length;
+}
+$("f").addEventListener("change", refreshForm);
+
+// Loads the lists (first time only), gets a new reference and opening time, then shows a blank form
+$("begin").addEventListener("click", function () {
+  var button = this;
+  button.disabled = true; button.textContent = "Opening..."; $("startMsg").textContent = "";
+  function ready() { button.disabled = false; button.textContent = "Open new task"; }
+  var lists = B ? Promise.resolve() : api("config").then(function (r) {
+    if (!r.ok) throw new Error(r.message);
+    B = r.config; build();
+  });
+  lists.then(function () { return api("start"); }).then(function (r) {
+    if (!r.ok) throw new Error(r.message);
+    ready();
+    B.reference = r.reference; $("opened").textContent = r.opened;
+    $("f").reset();
+    // Suggest the current shift; the technician can change it
+    var shift = r.hour >= 7 && r.hour < 15 ? "Morning" : r.hour >= 15 && r.hour < 23 ? "Afternoon" : "Night";
+    document.querySelector("input[name=shift][value=" + shift + "]").checked = true;
+    document.querySelectorAll("details").forEach(function (d) { d.open = false; });
+    refreshForm();
+    $("send").disabled = false; $("send").textContent = "Submit"; $("msg").textContent = "";
+    $("start").style.display = "none"; $("f").style.display = "block";
+  }).catch(function () { ready(); $("startMsg").textContent = "Could not open. Check the connection and try again."; });
+});
+$("again").addEventListener("click", function () {
+  $("done").style.display = "none"; $("start").style.display = "block"; $("start").scrollIntoView();
+});
+
+$("f").addEventListener("submit", function (ev) {
+  ev.preventDefault();
+  var data = {reference: B.reference, coTech: values("coTech"), asst: values("asst"),
+    ppe: B.ppe.map(function (_, i) { return value("ppe" + i); })};
+  Object.keys(B.choices).forEach(function (k) { data[k] = value(k); });
+  ["im", "ticket", "permit", "tech", "remarks"].forEach(function (k) { data[k] = $(k).value; });
+  $("send").disabled = true; $("send").textContent = "Saving..."; $("msg").textContent = "";
+  function fail(text) { $("msg").textContent = text; $("send").disabled = false; $("send").textContent = "Submit"; }
+  api("submit", data).then(function (r) {
+    if (!r.ok) return fail(r.message);
+    $("doneText").textContent = r.mailSent ? "Check your email and share the details on WhatsApp."
+      : "The task is saved, but the email could not be sent. Please inform the MACS VSS desk. Do not submit it again.";
+    $("f").style.display = "none"; $("done").style.display = "block"; $("done").scrollIntoView();
+  }).catch(function () { fail("Could not confirm the save. Check your email or the sheet before trying again."); });
+});
+
+// ===== CLOSE TASK SCREEN: opened from the email link (?close=TASK_ID) =====
+function share(link) { $("closeShare").href = link; $("closeShare").style.display = "block"; }
+
+function loadTask(id) {
+  $("start").style.display = "none"; $("closeView").style.display = "block";
+  api("task", {id: id}).then(function (r) {
+    if (!r.ok) { $("taskInfo").textContent = r.message; return; }
+    $("taskInfo").textContent = "Permit: " + r.permit + "\nTicket: " + r.ticket + "\nIM: " + (r.im || "-") +
+      "\nLocation: " + (r.location || "-");
+    if (r.status) {
+      $("closeTitle").textContent = "Task already closed";
+      $("closeMsg").textContent = "Status: " + r.status;
+      share(r.waLink);
+      return;
+    }
+    $("status").add(new Option("Select", ""));
+    r.statusOptions.forEach(function (s) { $("status").add(new Option(s, s)); });
+    $("by").value = r.tech;
+    $("closeForm").style.display = "block";
+  }).catch(function () { $("taskInfo").textContent = "Could not load the task. Check the connection and refresh the page."; });
+
+  $("closeForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    $("closeBtn").disabled = true; $("closeMsg").textContent = "Saving...";
+    api("close", {id: id, status: $("status").value, by: $("by").value, remarks: $("closeRemarks").value}).then(function (r) {
+      $("closeMsg").textContent = r.message;
+      if (!r.ok) { $("closeBtn").disabled = false; return; }
+      $("closeForm").style.display = "none";
+      share(r.waLink);
+    }).catch(function () {
+      $("closeBtn").disabled = false;
+      $("closeMsg").textContent = "Could not confirm the save. Refresh this page to check before trying again.";
+    });
+  });
+}
+var closeId = new URLSearchParams(location.search).get("close");
+if (closeId) loadTask(closeId);
+</script>
+</body>
+</html>
