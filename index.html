@@ -130,7 +130,7 @@ section h2{margin-top:0}
     <label for="tech">Technician in-charge (permit holder)</label><select id="tech" required></select>
     <details><summary>Co-technicians (<span id="coCount">0</span>)</summary><div class="chips" id="coTech"></div></details>
     <details><summary>Asst. tech and lift operator (<span id="asstCount">0</span>)</summary><div class="chips" id="asst"></div></details>
-    <h2><em>4</em><span>PPE (<span id="ppeCount">0</span>)</span> <button type="button" class="link" id="allPpe">Select all</button></h2>
+    <h2><em>4</em><span>PPE (<span id="ppeCount">0</span>)</span></h2>
     <div class="tiles" id="ppe"></div>
     <h2><em>5</em>Remarks</h2>
     <label for="remarks">Remarks and complaints</label><textarea id="remarks" rows="3"></textarea>
@@ -236,10 +236,6 @@ $("liftBack").addEventListener("click", function () {
 });
 $("liftGo").addEventListener("click", function () {
   liftConfirmed = true; $("liftModal").style.display = "none"; $("send").click();
-});
-$("allPpe").addEventListener("click", function () {
-  document.querySelectorAll("#ppe input").forEach(function (box) { box.checked = true; });
-  refreshForm();
 });
 function refreshForm() {
   var isTicket = value("taskType") === "Ticket", isSupport = value("taskType") === "Support";
