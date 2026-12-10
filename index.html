@@ -47,7 +47,29 @@ details .chips{margin-top:12px}
 .btn{display:block;width:100%;padding:16px;border:0;border-radius:12px;background:var(--amber);color:var(--dark);font:inherit;font-weight:700;text-align:center;text-decoration:none;cursor:pointer;margin-top:10px}
 .btn:disabled{opacity:.6}
 #f,#closeForm{display:none}
-#start{max-width:420px;margin:0 auto;padding:24px 8px;text-align:center}
+#begin{max-width:420px;margin:10px auto 0}
+#statusCard{text-align:left;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:22px}
+#statusCard h2{margin:0 0 10px;justify-content:space-between;flex-wrap:wrap;font-size:16px}
+#statusCard h2 small{font-size:12px;color:var(--muted);font-weight:400}
+#statusCard table{width:100%;border-collapse:collapse;font-size:14px}
+#statusCard th{font-size:11.5px;color:var(--muted);text-align:center;padding:6px 2px;font-weight:600}
+#statusCard td{padding:9px 2px;border-top:1px solid #e4e9f0;text-align:center;font-weight:700}
+#statusCard th:first-child,#statusCard td:first-child{text-align:left}
+#statusCard tr.day td{background:#eef2f7;cursor:pointer}
+#statusCard tr.sh td{font-weight:600}
+#statusCard tr.sh td:first-child{font-weight:500;color:#3b4b62;padding-left:14px}
+#statusCard tr.now td{background:#fff8e1}
+#statusCard tr.tot td{border-top:2px solid var(--dark);background:var(--bg)}
+#statusCard .tag{background:var(--amber);color:var(--dark);border-radius:99px;font-size:10.5px;padding:1px 7px;margin-left:5px}
+#statusCard .z{color:#9aa4b2;font-weight:400}.g{color:var(--green)}.a{color:#b26a00}.r{color:var(--red)}.o{color:#d93025}
+#statusCard .s{display:none}
+@media (max-width:480px){#statusCard .f{display:none}#statusCard .s{display:inline}#statusCard table{font-size:12.5px}#statusCard{padding:12px 8px}}
+#liftModal{display:none;position:fixed;inset:0;background:rgba(15,25,40,.6);z-index:50;align-items:center;justify-content:center;padding:16px}
+#liftModal .dlg{background:#fff;border-radius:16px;border-top:8px solid var(--amber);max-width:420px;width:100%;padding:20px}
+#liftModal h3{font-size:20px;margin:0 0 8px;color:var(--red)}
+#liftModal p{margin:0 0 6px}
+.btn.alt{background:#e5e7eb;color:var(--dark)}
+#start{max-width:640px;margin:0 auto;padding:24px 8px;text-align:center}
 #msg,#startMsg{color:var(--red);font-size:14px;text-align:center}
 section{max-width:520px;margin:16px auto 0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
 section h2{margin-top:0}
@@ -64,6 +86,18 @@ section h2{margin-top:0}
 <div id="start">
   <button type="button" class="btn" id="begin">Open new task</button>
   <p id="startMsg" role="alert"></p>
+  <div id="statusCard" hidden>
+    <h2>Task status &middot; last 3 days <small id="statusMeta"></small></h2>
+    <table id="statusTable"></table>
+  </div>
+</div>
+<div id="liftModal" role="alertdialog" aria-modal="true" aria-labelledby="liftTitle">
+  <div class="dlg">
+    <h3 id="liftTitle">Lift operator not selected</h3>
+    <p>Access lifts is selected, but no lift operator (Mohamed Simam Yakoob or Mohammed Mukid Miah) is selected. Do you want to continue?</p>
+    <button type="button" class="btn" id="liftBack">No, go back and select</button>
+    <button type="button" class="btn alt" id="liftGo">Yes, continue without</button>
+  </div>
 </div>
 <form id="f">
   <div class="grid">
@@ -178,7 +212,14 @@ function refreshLocks() {
 }
 
 $("im").addEventListener("input", function () { this.value = this.value.replace(/[^0-9]/g, ""); });
-var ppeConfirmed = false;
+var ppeConfirmed = false, liftConfirmed = false;
+$("liftBack").addEventListener("click", function () {
+  $("liftModal").style.display = "none";
+  var box = $("asst").closest("details"); box.open = true; box.scrollIntoView({block: "center"});
+});
+$("liftGo").addEventListener("click", function () {
+  liftConfirmed = true; $("liftModal").style.display = "none"; $("send").click();
+});
 $("allPpe").addEventListener("click", function () {
   document.querySelectorAll("#ppe input").forEach(function (box) { box.checked = true; });
   refreshForm();
@@ -189,7 +230,7 @@ function refreshForm() {
   $("supportBox").hidden = !isSupport; $("support").required = isSupport;
   var ticked = document.querySelectorAll("#ppe input:checked").length;
   $("ppeCount").textContent = ticked + " of " + document.querySelectorAll("#ppe input").length;
-  ppeConfirmed = false; $("msg").textContent = "";
+  ppeConfirmed = false; liftConfirmed = false; $("msg").textContent = "";
   $("warn").style.display = value("equipment") === "Access Lifts" ? "block" : "none";
   refreshLocks();
   $("coCount").textContent = values("coTech").length;
@@ -228,6 +269,12 @@ $("f").addEventListener("submit", function (ev) {
   ev.preventDefault();
   var data = {reference: B.reference, coTech: values("coTech"), asst: values("asst"),
     ppe: B.ppe.map(function (_, i) { return value("ppe" + i) || "No"; })};
+  // Access Lifts without a lift operator: ask first
+  var hasOperator = data.asst.some(function (n) { return B.liftOperators.indexOf(n) !== -1; });
+  if (value("equipment") === B.liftEquipment && !hasOperator && !liftConfirmed) {
+    $("liftModal").style.display = "flex";
+    return;
+  }
   // Ask once before recording untapped PPE as "No"
   var missing = B.ppe.filter(function (_, i) { return !value("ppe" + i); });
   if (missing.length && !ppeConfirmed) {
@@ -247,6 +294,56 @@ $("f").addEventListener("submit", function (ev) {
     $("f").style.display = "none"; $("done").style.display = "block"; $("done").scrollIntoView();
   }).catch(function () { fail("Could not confirm the save. Check your email or the sheet before trying again."); });
 });
+
+// ===== TASK STATUS CARD (last 3 days, counts only) =====
+var openDays = {0: true};
+var statusData = null;
+function cell(text, cls) { return el("td", {textContent: text, className: cls || ""}); }
+function countCells(tr, c, zeroFade) {
+  var vals = [[c.opened, ""], [c.completed, "g"], [c.partial, "a"], [c.notDone, "r"], [c.open, "o"]];
+  vals.forEach(function (v) { tr.appendChild(cell(v[0], v[0] === 0 && zeroFade ? "z" : v[1])); });
+}
+function renderStatus() {
+  var r = statusData, t = $("statusTable");
+  t.textContent = "";
+  var head = el("tr", {});
+  [["Day / shift", "Day / shift"], ["Opened", "Opened"], ["Completed", "Done"], ["Partially", "Part."],
+   ["Not completed", "Not"], ["Still open", "Open"]].forEach(function (h) {
+    var th = el("th", {});
+    th.appendChild(el("span", {className: "f", textContent: h[0]}));
+    th.appendChild(el("span", {className: "s", textContent: h[1]}));
+    head.appendChild(th);
+  });
+  t.appendChild(head);
+  var sum = {opened: 0, completed: 0, partial: 0, notDone: 0, open: 0};
+  r.days.forEach(function (d, i) {
+    for (var k in sum) sum[k] += d.total[k];
+    var tr = el("tr", {className: "day"});
+    tr.appendChild(cell((openDays[i] ? "\u25BE " : "\u25B8 ") + d.label));
+    countCells(tr, d.total, false);
+    tr.addEventListener("click", function () { openDays[i] = !openDays[i]; renderStatus(); });
+    t.appendChild(tr);
+    if (!openDays[i]) return;
+    d.shifts.forEach(function (s) {
+      var row = el("tr", {className: "sh" + (i === 0 && s.name === r.currentShift ? " now" : "")});
+      var first = cell(s.name);
+      if (i === 0 && s.name === r.currentShift) first.appendChild(el("span", {className: "tag", textContent: "now"}));
+      row.appendChild(first);
+      countCells(row, s.counts, true);
+      t.appendChild(row);
+    });
+  });
+  var tot = el("tr", {className: "tot"});
+  tot.appendChild(cell("Last 3 days"));
+  countCells(tot, sum, false);
+  t.appendChild(tot);
+  $("statusMeta").textContent = "since 07:00 \u00B7 updated " + r.updated;
+  $("statusCard").hidden = false;
+}
+function loadStatus() {
+  if ($("start").style.display === "none") return;
+  api("status").then(function (r) { if (r.ok) { statusData = r; renderStatus(); } }).catch(function () {});
+}
 
 // ===== CLOSE TASK SCREEN: opened from the email link (?close=TASK_ID) =====
 function share(link) { $("closeShare").href = link; $("closeShare").style.display = "block"; }
@@ -288,6 +385,7 @@ function loadTask(id) {
 var query = new URLSearchParams(location.search);
 var closeId = query.get("close") || (query.get("page") === "close" ? query.get("id") : null);
 if (closeId) loadTask(closeId);
+else { loadStatus(); setInterval(loadStatus, 180000); }
 </script>
 </body>
 </html>
