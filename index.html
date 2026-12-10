@@ -10,6 +10,8 @@
 [hidden]{display:none!important}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
 header{background:var(--dark);color:#fff;padding:14px 16px;border-bottom:6px solid var(--amber);position:relative}
+.spin{display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:2px solid #bbb;border-top-color:var(--amber);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
 #clock{position:absolute;top:12px;right:16px;text-align:right;font-size:13px;line-height:1.35;font-variant-numeric:tabular-nums}
 #clock b{display:block;font-size:18px}
 header small{display:block;color:var(--amber);font-size:12px}
@@ -86,7 +88,7 @@ section h2{margin-top:0}
 <header><div id="clock"><b id="clkT"></b><span id="clkD"></span></div><small>CP-310 &middot; Security Systems</small><h1>Task &amp; PPE</h1><p class="meta" id="meta"></p></header>
 <main>
 <div id="start">
-  <p class="note" id="startLoad" style="padding:30px 0">Loading...</p>
+  <p class="note" id="startLoad" style="padding:30px 0"><span class="spin"></span><span id="startLoadTxt">Loading...</span></p>
   <div id="startBody" hidden>
     <button type="button" class="btn" id="begin">Open new task</button>
     <p id="startMsg" role="alert"></p>
@@ -169,6 +171,16 @@ function api(action, data) {
     .then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); });
 }
 var $ = function (id) { return document.getElementById(id); };
+// Shows "Label... 3s" while waiting; stops by itself when the text is changed by something else
+function pending(el, label) {
+  var t0 = Date.now(), last = label + "...";
+  el.textContent = last;
+  var iv = setInterval(function () {
+    if (el.textContent !== last) { clearInterval(iv); return; }
+    last = label + "... " + Math.round((Date.now() - t0) / 1000) + "s";
+    el.textContent = last;
+  }, 1000);
+}
 function el(tag, props) { var e = document.createElement(tag); for (var k in props) e[k] = props[k]; return e; }
 function chip(type, name, value, required) {
   var l = el("label", {}); l.style.margin = "0";
@@ -246,7 +258,7 @@ $("f").addEventListener("change", refreshForm);
 // Loads the lists (first time only), gets a new reference and opening time, then shows a blank form
 $("begin").addEventListener("click", function () {
   var button = this;
-  button.disabled = true; button.textContent = "Opening..."; $("startMsg").textContent = "";
+  button.disabled = true; pending(button, "Opening"); $("startMsg").textContent = "";
   function ready() { button.disabled = false; button.textContent = "Open new task"; }
   var lists = loadConfig();
   lists.then(function () { return api("start"); }).then(function (r) {
@@ -287,7 +299,7 @@ $("f").addEventListener("submit", function (ev) {
   }
   Object.keys(B.choices).forEach(function (k) { data[k] = value(k); });
   ["im", "support", "permit", "tech", "remarks"].forEach(function (k) { data[k] = $(k).value; });
-  $("send").disabled = true; $("send").textContent = "Saving..."; $("msg").textContent = "";
+  $("send").disabled = true; pending($("send"), "Saving"); $("msg").textContent = "";
   function fail(text) { $("msg").textContent = text; $("send").disabled = false; $("send").textContent = "Open task"; }
   api("submit", data).then(function (r) {
     if (!r.ok) return fail(r.message);
@@ -308,6 +320,7 @@ function loadConfig() {
   return cfg;
 }
 // The button and the status card appear together
+pending($("startLoadTxt"), "Loading");
 function showStart() { $("startLoad").hidden = true; $("startBody").hidden = false; }
 var openDays = {0: true};
 var statusData = null;
@@ -385,7 +398,7 @@ function loadTask(id) {
 
   $("closeForm").addEventListener("submit", function (ev) {
     ev.preventDefault();
-    $("closeBtn").disabled = true; $("closeMsg").textContent = "Saving...";
+    $("closeBtn").disabled = true; pending($("closeMsg"), "Saving");
     api("close", {id: id, status: $("status").value, by: $("by").value, remarks: $("closeRemarks").value}).then(function (r) {
       $("closeMsg").textContent = r.message;
       if (!r.ok) { $("closeBtn").disabled = false; return; }
