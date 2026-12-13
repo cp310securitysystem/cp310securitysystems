@@ -229,7 +229,7 @@ function refreshLocks() {
 }
 
 $("im").addEventListener("input", function () { this.value = this.value.replace(/[^0-9]/g, ""); });
-var ppeConfirmed = false, liftConfirmed = false;
+var liftConfirmed = false;
 $("liftBack").addEventListener("click", function () {
   $("liftModal").style.display = "none";
   var box = $("asst").closest("details"); box.open = true; box.scrollIntoView({block: "center"});
@@ -243,7 +243,7 @@ function refreshForm() {
   $("supportBox").hidden = !isSupport; $("support").required = isSupport;
   var ticked = document.querySelectorAll("#ppe input:checked").length;
   $("ppeCount").textContent = ticked + " of " + document.querySelectorAll("#ppe input").length;
-  ppeConfirmed = false; liftConfirmed = false; $("msg").textContent = "";
+  liftConfirmed = false; $("msg").textContent = "";
   $("warn").style.display = value("equipment") === "Access Lifts" ? "block" : "none";
   refreshLocks();
   $("coCount").textContent = values("coTech").length;
@@ -283,14 +283,6 @@ $("f").addEventListener("submit", function (ev) {
   var hasOperator = data.asst.some(function (n) { return B.liftOperators.indexOf(n) !== -1; });
   if (value("equipment") === B.liftEquipment && !hasOperator && !liftConfirmed) {
     $("liftModal").style.display = "flex";
-    return;
-  }
-  // Ask once before recording untapped PPE as "No"
-  var missing = B.ppe.filter(function (_, i) { return !value("ppe" + i); });
-  if (missing.length && !ppeConfirmed) {
-    ppeConfirmed = true;
-    $("msg").textContent = "Not selected: " + missing.map(function (m) { return m.replace(/ *\(.*\)/, ""); }).join(", ") +
-      ". Tap Open task again to record them as No.";
     return;
   }
   Object.keys(B.choices).forEach(function (k) { data[k] = value(k); });
@@ -348,7 +340,7 @@ function renderStatus() {
     if (!openDays[i]) return;
     d.shifts.forEach(function (s) {
       var row = el("tr", {className: "sh" + (i === 0 && s.name === r.currentShift ? " now" : "")});
-      var first = cell(s.name);
+      var first = cell(s.name + (s.team ? " \u00B7 " + s.team : ""));
       if (i === 0 && s.name === r.currentShift) first.appendChild(el("span", {className: "tag", textContent: "now"}));
       row.appendChild(first);
       countCells(row, s.counts, true);
