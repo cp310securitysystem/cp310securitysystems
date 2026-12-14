@@ -68,12 +68,14 @@ details .chips{margin-top:12px}
 #statusCard .z{color:#9aa4b2;font-weight:400}.g{color:var(--green)}.a{color:#b26a00}.r{color:var(--red)}.o{color:#d93025}
 #statusCard .s{display:none}
 @media (max-width:480px){#statusCard .f{display:none}#statusCard .s{display:inline}#statusCard table{font-size:12.5px}#statusCard{padding:12px 8px}}
-#liftModal{display:none;position:fixed;inset:0;background:rgba(15,25,40,.6);z-index:50;align-items:center;justify-content:center;padding:16px}
-#liftModal .dlg{background:#fff;border-radius:16px;border-top:8px solid var(--amber);max-width:420px;width:100%;padding:20px}
-#liftModal h3{font-size:20px;margin:0 0 8px;color:var(--red)}
-#liftModal p{margin:0 0 6px}
+#liftModal,#permitModal{display:none;position:fixed;inset:0;background:rgba(15,25,40,.6);z-index:50;align-items:center;justify-content:center;padding:16px}
+#liftModal .dlg,#permitModal .dlg{background:#fff;border-radius:16px;border-top:8px solid var(--amber);max-width:420px;width:100%;padding:20px}
+#liftModal h3,#permitModal h3{font-size:20px;margin:0 0 8px;color:var(--red)}
+#liftModal p,#permitModal p{margin:0 0 6px}
 .btn.alt{background:#e5e7eb;color:var(--dark)}
 #start{max-width:640px;margin:0 auto;padding:24px 8px;text-align:center}
+#permit.bad{border-color:var(--red);box-shadow:0 0 0 3px rgba(179,38,30,.25);background:#fff5f4}
+.err{margin:6px 0 0;color:var(--red);font-size:13px;font-weight:600}
 #msg,#startMsg{color:var(--red);font-size:14px;text-align:center}
 section{max-width:520px;margin:16px auto 0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
 section h2{margin-top:0}
@@ -106,6 +108,13 @@ section h2{margin-top:0}
     <button type="button" class="btn alt" id="liftGo">Yes, continue without</button>
   </div>
 </div>
+<div id="permitModal" role="alertdialog" aria-modal="true" aria-labelledby="permitTitle">
+  <div class="dlg">
+    <h3 id="permitTitle">Type valid permit number</h3>
+    <p>A Ticket task using Ladder or Access Lifts needs a valid permit number (6 or 7 digits).</p>
+    <button type="button" class="btn" id="permitOkBtn">OK</button>
+  </div>
+</div>
 <form id="f">
   <div class="grid">
   <div class="col">
@@ -120,7 +129,7 @@ section h2{margin-top:0}
     <div id="supportBox" hidden><label for="support">Support details</label>
       <textarea id="support" rows="3" maxlength="1000" placeholder="Describe the support work"></textarea></div>
     <label for="permit">Permit number<span id="permitReq"></span></label>
-    <input type="text" id="permit" inputmode="numeric" maxlength="7" pattern="[0-9]{6,7}" title=" " placeholder=" ">
+    <input type="text" id="permit" maxlength="30" autocomplete="off" title=" " placeholder=" ">
     <div class="label">Permit printed copy</div><div class="chips seg" data-radio="printed"></div>
     <div class="label">Work location</div><div class="chips seg" data-radio="location"></div>
     <div class="label">Access equipment used</div><div class="chips seg" data-radio="equipment"></div>
@@ -230,11 +239,14 @@ function refreshLocks() {
 }
 
 $("im").addEventListener("input", function () { this.value = this.value.replace(/[^0-9]/g, ""); });
-// Permit: digits only; a 6-digit number gets a 0 in front when the field is left
-// Letters are allowed only for Support tasks with no access equipment
-function permitFree() { return value("taskType") === "Support" && /^(no|none|nil|n\/a)\b/i.test(value("equipment")); }
-$("permit").addEventListener("input", function () { if (!permitFree()) this.value = this.value.replace(/[^0-9]/g, ""); });
-$("permit").addEventListener("blur", function () { if (!permitFree() && this.value.length === 6) this.value = "0" + this.value; });
+// Permit: letters or digits accepted. A 6-digit number gets a 0 in front when the field is left
+function permitOk() { return /^[0-9]{6,7}$/.test($("permit").value); }
+function clearPermitErr() { $("permit").classList.remove("bad"); }
+$("permitOkBtn").addEventListener("click", function () {
+  $("permitModal").style.display = "none"; $("permit").scrollIntoView({block: "center"}); $("permit").focus();
+});
+$("permit").addEventListener("input", clearPermitErr);
+$("permit").addEventListener("blur", function () { this.value = this.value.trim(); if (/^[0-9]{6}$/.test(this.value)) this.value = "0" + this.value; });
 var liftConfirmed = false;
 $("liftBack").addEventListener("click", function () {
   $("liftModal").style.display = "none";
@@ -243,6 +255,7 @@ $("liftBack").addEventListener("click", function () {
 $("liftGo").addEventListener("click", function () {
   liftConfirmed = true; $("liftModal").style.display = "none"; $("send").click();
 });
+function permitCheck() { return value("taskType") === "Ticket" && /ladder|lift/i.test(value("equipment")); }
 function refreshForm() {
   var isTicket = value("taskType") === "Ticket", isSupport = value("taskType") === "Support";
   $("imBox").hidden = !isTicket; $("im").required = isTicket;
@@ -251,19 +264,8 @@ function refreshForm() {
   $("ppeCount").textContent = ticked + " of " + document.querySelectorAll("#ppe input").length;
   liftConfirmed = false; $("msg").textContent = "";
   $("warn").style.display = value("equipment") === "Access Lifts" ? "block" : "none";
-  // Permit number is compulsory only for Ladder or Access Lifts
-  var permitNeeded = /ladder|lift/i.test(value("equipment"));
-  $("permit").required = permitNeeded;
-  $("permitReq").textContent = permitNeeded ? " *" : "";
-  var free = permitFree(), pm = $("permit");
-  if (free) {
-    pm.removeAttribute("pattern"); pm.maxLength = 30; pm.inputMode = "text";
-    pm.title = "Numbers or letters"; pm.placeholder = " ";
-  } else {
-    pm.setAttribute("pattern", "[0-9]{6,7}"); pm.maxLength = 7; pm.inputMode = "numeric";
-    pm.title = " "; pm.placeholder = " ";
-    pm.value = pm.value.replace(/[^0-9]/g, "").slice(0, 7);
-  }
+  // A valid permit (6 or 7 digits) is checked on submit for Ticket tasks using Ladder or Access Lifts
+  $("permitReq").textContent = permitCheck() ? " *" : "";
   refreshLocks();
   $("coCount").textContent = values("coTech").length;
   $("asstCount").textContent = values("asst").length;
@@ -296,8 +298,15 @@ $("again").addEventListener("click", function () {
 
 $("f").addEventListener("submit", function (ev) {
   ev.preventDefault();
-  // Safety net: pad a 6-digit permit even if the field was never left
-  var p = $("permit"); if (!permitFree() && p.value.length === 6) p.value = "0" + p.value;
+  // Ticket + Ladder / Access Lifts: permit must be a valid 6 or 7 digit number
+  var p = $("permit"); p.value = p.value.trim();
+  if (/^[0-9]{6}$/.test(p.value)) p.value = "0" + p.value;
+  if (permitCheck() && !permitOk()) {
+    p.classList.add("bad");
+    $("permitModal").style.display = "flex";
+    return;
+  }
+  clearPermitErr();
   var data = {reference: B.reference, coTech: values("coTech"), asst: values("asst"),
     ppe: B.ppe.map(function (_, i) { return value("ppe" + i) || "No"; })};
   // Access Lifts without a lift operator: ask first
