@@ -258,10 +258,10 @@ function refreshForm() {
   var free = permitFree(), pm = $("permit");
   if (free) {
     pm.removeAttribute("pattern"); pm.maxLength = 30; pm.inputMode = "text";
-    pm.title = "Numbers or letters"; pm.placeholder = "Permit number (letters allowed)";
+    pm.title = "Numbers or letters"; pm.placeholder = " ";
   } else {
     pm.setAttribute("pattern", "[0-9]{6,7}"); pm.maxLength = 7; pm.inputMode = "numeric";
-    pm.title = "6 or 7 digits"; pm.placeholder = "6 or 7 digits";
+    pm.title = "6 digits"; pm.placeholder = "6 digits";
     pm.value = pm.value.replace(/[^0-9]/g, "").slice(0, 7);
   }
   refreshLocks();
