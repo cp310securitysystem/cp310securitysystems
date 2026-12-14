@@ -261,7 +261,7 @@ function refreshForm() {
     pm.title = "Numbers or letters"; pm.placeholder = " ";
   } else {
     pm.setAttribute("pattern", "[0-9]{6,7}"); pm.maxLength = 7; pm.inputMode = "numeric";
-    pm.title = "6 digits"; pm.placeholder = "6 digits";
+    pm.title = " "; pm.placeholder = " ";
     pm.value = pm.value.replace(/[^0-9]/g, "").slice(0, 7);
   }
   refreshLocks();
