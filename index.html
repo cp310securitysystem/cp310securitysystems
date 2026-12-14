@@ -119,7 +119,8 @@ section h2{margin-top:0}
       <input type="text" id="im" inputmode="numeric" maxlength="11" pattern="[0-9]{9,11}" title="Numbers only, 9 digits" placeholder="Type 9 digits"></div>
     <div id="supportBox" hidden><label for="support">Support details</label>
       <textarea id="support" rows="3" maxlength="1000" placeholder="Describe the support work"></textarea></div>
-    <label for="permit">Permit number</label><input type="text" id="permit" required>
+    <label for="permit">Permit number<span id="permitReq"></span></label>
+    <input type="text" id="permit" inputmode="numeric" maxlength="7" pattern="[0-9]{6,7}" title="6 or 7 digits" placeholder="6 or 7 digits">
     <div class="label">Permit printed copy</div><div class="chips seg" data-radio="printed"></div>
     <div class="label">Work location</div><div class="chips seg" data-radio="location"></div>
     <div class="label">Access equipment used</div><div class="chips seg" data-radio="equipment"></div>
@@ -229,6 +230,9 @@ function refreshLocks() {
 }
 
 $("im").addEventListener("input", function () { this.value = this.value.replace(/[^0-9]/g, ""); });
+// Permit: digits only; a 6-digit number gets a 0 in front when the field is left
+$("permit").addEventListener("input", function () { this.value = this.value.replace(/[^0-9]/g, ""); });
+$("permit").addEventListener("blur", function () { if (this.value.length === 6) this.value = "0" + this.value; });
 var liftConfirmed = false;
 $("liftBack").addEventListener("click", function () {
   $("liftModal").style.display = "none";
@@ -245,6 +249,10 @@ function refreshForm() {
   $("ppeCount").textContent = ticked + " of " + document.querySelectorAll("#ppe input").length;
   liftConfirmed = false; $("msg").textContent = "";
   $("warn").style.display = value("equipment") === "Access Lifts" ? "block" : "none";
+  // Permit number is compulsory only for Ladder or Access Lifts
+  var permitNeeded = /ladder|lift/i.test(value("equipment"));
+  $("permit").required = permitNeeded;
+  $("permitReq").textContent = permitNeeded ? " *" : "";
   refreshLocks();
   $("coCount").textContent = values("coTech").length;
   $("asstCount").textContent = values("asst").length;
@@ -277,6 +285,8 @@ $("again").addEventListener("click", function () {
 
 $("f").addEventListener("submit", function (ev) {
   ev.preventDefault();
+  // Safety net: pad a 6-digit permit even if the field was never left
+  var p = $("permit"); if (p.value.length === 6) p.value = "0" + p.value;
   var data = {reference: B.reference, coTech: values("coTech"), asst: values("asst"),
     ppe: B.ppe.map(function (_, i) { return value("ppe" + i) || "No"; })};
   // Access Lifts without a lift operator: ask first
