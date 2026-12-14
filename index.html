@@ -120,7 +120,7 @@ section h2{margin-top:0}
     <div id="supportBox" hidden><label for="support">Support details</label>
       <textarea id="support" rows="3" maxlength="1000" placeholder="Describe the support work"></textarea></div>
     <label for="permit">Permit number<span id="permitReq"></span></label>
-    <input type="text" id="permit" inputmode="numeric" maxlength="7" pattern="[0-9]{6,7}" title="6 digits" placeholder="6 digits">
+    <input type="text" id="permit" inputmode="numeric" maxlength="7" pattern="[0-9]{6,7}" title="6 or 7 digits" placeholder="6 or 7 digits">
     <div class="label">Permit printed copy</div><div class="chips seg" data-radio="printed"></div>
     <div class="label">Work location</div><div class="chips seg" data-radio="location"></div>
     <div class="label">Access equipment used</div><div class="chips seg" data-radio="equipment"></div>
@@ -231,8 +231,10 @@ function refreshLocks() {
 
 $("im").addEventListener("input", function () { this.value = this.value.replace(/[^0-9]/g, ""); });
 // Permit: digits only; a 6-digit number gets a 0 in front when the field is left
-$("permit").addEventListener("input", function () { this.value = this.value.replace(/[^0-9]/g, ""); });
-$("permit").addEventListener("blur", function () { if (this.value.length === 6) this.value = "0" + this.value; });
+// Letters are allowed only for Support tasks with no access equipment
+function permitFree() { return value("taskType") === "Support" && /^(no|none|nil|n\/a)\b/i.test(value("equipment")); }
+$("permit").addEventListener("input", function () { if (!permitFree()) this.value = this.value.replace(/[^0-9]/g, ""); });
+$("permit").addEventListener("blur", function () { if (!permitFree() && this.value.length === 6) this.value = "0" + this.value; });
 var liftConfirmed = false;
 $("liftBack").addEventListener("click", function () {
   $("liftModal").style.display = "none";
@@ -253,6 +255,15 @@ function refreshForm() {
   var permitNeeded = /ladder|lift/i.test(value("equipment"));
   $("permit").required = permitNeeded;
   $("permitReq").textContent = permitNeeded ? " *" : "";
+  var free = permitFree(), pm = $("permit");
+  if (free) {
+    pm.removeAttribute("pattern"); pm.maxLength = 30; pm.inputMode = "text";
+    pm.title = "Numbers or letters"; pm.placeholder = "Permit number (letters allowed)";
+  } else {
+    pm.setAttribute("pattern", "[0-9]{6,7}"); pm.maxLength = 7; pm.inputMode = "numeric";
+    pm.title = "6 or 7 digits"; pm.placeholder = "6 or 7 digits";
+    pm.value = pm.value.replace(/[^0-9]/g, "").slice(0, 7);
+  }
   refreshLocks();
   $("coCount").textContent = values("coTech").length;
   $("asstCount").textContent = values("asst").length;
@@ -286,7 +297,7 @@ $("again").addEventListener("click", function () {
 $("f").addEventListener("submit", function (ev) {
   ev.preventDefault();
   // Safety net: pad a 6-digit permit even if the field was never left
-  var p = $("permit"); if (p.value.length === 6) p.value = "0" + p.value;
+  var p = $("permit"); if (!permitFree() && p.value.length === 6) p.value = "0" + p.value;
   var data = {reference: B.reference, coTech: values("coTech"), asst: values("asst"),
     ppe: B.ppe.map(function (_, i) { return value("ppe" + i) || "No"; })};
   // Access Lifts without a lift operator: ask first
