@@ -255,7 +255,10 @@ function rosterDay() {
 // "" = not in the roster, true = on the selected shift, false = not on it
 function onShift(name) {
   var code = rosterDay()[nameKey(name)];
-  return code === undefined ? "" : new RegExp("^" + value("shift").charAt(0) + "\\d*$").test(code);
+  if (code === undefined) return "";
+  // M7 (07-16) and M9 (09-18) can also join Afternoon tasks until their duty ends
+  if (value("shift") === "Afternoon" && B.hour < ({M7: 16, M9: 18}[code] || 0)) return true;
+  return new RegExp("^" + value("shift").charAt(0) + "\\d*$").test(code);
 }
 function mark(name) { var s = onShift(name); return s === "" ? "" : s ? "\uD83D\uDFE2 " : "\uD83D\uDD34 "; }
 // Is this combination allowed for the selected access equipment?
