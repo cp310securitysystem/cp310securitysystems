@@ -112,6 +112,10 @@ section h2{margin-top:0}
         <p class="note" id="repNote"></p>
         <div class="tiles" id="dash"></div>
         <p id="repText" style="white-space:pre-line;font-size:14px"></p>
+        <h2>Special duty</h2>
+        <label for="dutyName">Make available for the date and shift above</label><select id="dutyName"></select>
+        <button type="button" class="btn" id="dutyAdd">Make available</button>
+        <div id="dutyList"></div>
         <button type="button" class="btn" id="showUpload">Upload roster</button>
         <div id="rosterBox" hidden><label for="file">Roster file (.xlsx)</label><input type="file" id="file" accept=".xlsx">
           <label for="month">Roster month</label><input type="month" id="month">
@@ -248,12 +252,18 @@ var RULES = {"No Access Equipment": "Maximum 1 person with the Technician In-Cha
   "Ladder": "1 co-tech + 1 helper, or 2 helpers (total 3)."};
 function nameKey(n) { return n.toLowerCase().replace(/\s+/g, " ").trim(); }
 // Roster code of each person for the selected shift. Night before noon belongs to yesterday.
+function onDuty(name) {
+  if (!B.duty) return false;
+  var day = value("shift") === "Night" && B.hour < 12 ? B.duty.yesterday : B.duty.today;
+  return (day[value("shift")] || []).indexOf(name) !== -1;
+}
 function rosterDay() {
   if (!B.roster) return {};
   return (value("shift") === "Night" && B.hour < 12 ? B.roster.yesterday : B.roster.today) || {};
 }
 // "" = not in the roster, true = on the selected shift, false = not on it
 function onShift(name) {
+  if (onDuty(name)) return true;
   var code = rosterDay()[nameKey(name)];
   if (code === undefined) return "";
   // M7 (07-16) and M9 (09-18) can also join Afternoon tasks until their duty ends
@@ -339,7 +349,7 @@ $("begin").addEventListener("click", function () {
   lists.then(function () { return api("start"); }).then(function (r) {
     if (!r.ok) throw new Error(r.message);
     ready();
-    B.reference = r.reference; B.roster = r.roster; B.hour = r.hour; $("meta").textContent = "Opened " + r.opened;
+    B.reference = r.reference; B.roster = r.roster; B.duty = r.duty; B.hour = r.hour; $("meta").textContent = "Opened " + r.opened;
     $("f").reset();
     // Suggest the current shift; the technician can change it
     var shift = r.hour >= 7 && r.hour < 15 ? "Morning" : r.hour >= 15 && r.hour < 23 ? "Afternoon" : "Night";
@@ -457,6 +467,19 @@ var qatar = new Date(Date.now() + 3 * 3600000), hr = qatar.getUTCHours();
 $("repShift").value = hr >= 7 && hr < 15 ? "Morning" : hr >= 15 && hr < 23 ? "Afternoon" : "Night";
 $("repDate").value = new Date(qatar.getTime() - (hr < 7 ? 86400000 : 0)).toISOString().slice(0, 10);
 var asked = 0;
+loadConfig().then(function () {
+  $("dutyName").appendChild(el("option", {value: "", textContent: "Select name"}));
+  B.technicians.concat(B.assistants).forEach(function (n) { $("dutyName").appendChild(el("option", {value: n, textContent: n})); });
+});
+function setDuty(name, remove) {
+  if (!name) return say("Select a name.");
+  say("Saving...");
+  api("duty", {password: password, date: $("repDate").value, shift: $("repShift").value, name: name, remove: remove}).then(function (r) {
+    say(r.ok ? name + (remove ? " removed." : " is now available.") : r.message);
+    if (r.ok) loadReport();
+  }).catch(function () { say("Could not save. Try again."); });
+}
+$("dutyAdd").addEventListener("click", function () { setDuty($("dutyName").value, false); });
 function tile(label, big, small) {
   var t = el("div", {className: "tile"}), face = el("span", {});
   face.appendChild(el("small", {textContent: label, className: "cap"}));
@@ -466,11 +489,16 @@ function tile(label, big, small) {
 }
 function loadReport() {
   var mine = ++asked;
-  $("dash").textContent = ""; $("repText").textContent = ""; pending($("repNote"), "Loading");
+  $("dash").textContent = ""; $("repText").textContent = ""; $("dutyList").textContent = ""; pending($("repNote"), "Loading");
   api("report", {password: password, date: $("repDate").value, shift: $("repShift").value}).then(function (r) {
     if (mine !== asked) return;   // a newer date or shift was chosen
     if (!r.ok) { $("repNote").textContent = r.message; return; }
     $("repNote").textContent = r.hasRoster ? "Counts are on tasks / on shift." : "No roster uploaded for this date. Counts show only people on tasks.";
+    r.duty.forEach(function (n) {
+      var b = el("button", {type: "button", className: "btn alt", textContent: "Remove " + n});
+      b.addEventListener("click", function () { setDuty(n, true); });
+      $("dutyList").appendChild(b);
+    });
     tile("Total staff", (r.tech.present + r.help.present) + " / " + (r.tech.total + r.help.total), "on tasks");
     tile("Technicians", r.tech.present + " / " + r.tech.total, "on tasks");
     tile("Helpers / Lift", r.help.present + " / " + r.help.total, "on tasks");
