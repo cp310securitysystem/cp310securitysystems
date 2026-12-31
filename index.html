@@ -113,7 +113,9 @@ section h2{margin-top:0}
         <div class="tiles" id="dash"></div>
         <p id="repText" style="white-space:pre-line;font-size:14px"></p>
         <h2>Special duty</h2>
-        <label for="dutyName">Make available for the date and shift above</label><select id="dutyName"></select>
+        <label for="dutyName">Staff name</label><select id="dutyName"></select>
+        <label for="dutyDate">Duty date</label><input type="date" id="dutyDate">
+        <label for="dutySlot">Time slot</label><select id="dutySlot"><option value="Morning">07:00 – 15:00 (Morning)</option><option value="Afternoon">15:00 – 23:00 (Afternoon)</option><option value="Night">23:00 – 07:00 next day (Night)</option></select>
         <button type="button" class="btn" id="dutyAdd">Make available</button>
         <div id="dutyList"></div>
         <button type="button" class="btn" id="showUpload">Upload roster</button>
@@ -471,15 +473,18 @@ loadConfig().then(function () {
   $("dutyName").appendChild(el("option", {value: "", textContent: "Select name"}));
   B.technicians.concat(B.assistants).forEach(function (n) { $("dutyName").appendChild(el("option", {value: n, textContent: n})); });
 });
-function setDuty(name, remove) {
+function setDuty(name, remove, date, shift) {
   if (!name) return say("Select a name.");
   say("Saving...");
-  api("duty", {password: password, date: $("repDate").value, shift: $("repShift").value, name: name, remove: remove}).then(function (r) {
+  if (!date) return say("Select the duty date.");
+  api("duty", {password: password, date: date, shift: shift, name: name, remove: remove}).then(function (r) {
     say(r.ok ? name + (remove ? " removed." : " is now available.") : r.message);
-    if (r.ok) loadReport();
+    // Show the dashboard for the date and slot just changed
+    if (r.ok) { $("repDate").value = date; $("repShift").value = shift; loadReport(); }
   }).catch(function () { say("Could not save. Try again."); });
 }
-$("dutyAdd").addEventListener("click", function () { setDuty($("dutyName").value, false); });
+$("dutyAdd").addEventListener("click", function () { setDuty($("dutyName").value, false, $("dutyDate").value, $("dutySlot").value); });
+$("dutyDate").value = $("repDate").value; $("dutySlot").value = $("repShift").value;
 function tile(label, big, small) {
   var t = el("div", {className: "tile"}), face = el("span", {});
   face.appendChild(el("small", {textContent: label, className: "cap"}));
@@ -496,7 +501,7 @@ function loadReport() {
     $("repNote").textContent = r.hasRoster ? "Counts are on tasks / on shift." : "No roster uploaded for this date. Counts show only people on tasks.";
     r.duty.forEach(function (n) {
       var b = el("button", {type: "button", className: "btn alt", textContent: "Remove " + n});
-      b.addEventListener("click", function () { setDuty(n, true); });
+      b.addEventListener("click", function () { setDuty(n, true, $("repDate").value, $("repShift").value); });
       $("dutyList").appendChild(b);
     });
     tile("Total staff", (r.tech.present + r.help.present) + " / " + (r.tech.total + r.help.total), "on tasks");
